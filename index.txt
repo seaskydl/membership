@@ -1,0 +1,19 @@
+fastapi-membership/
+│
+├── main.py
+├── core/
+│   ├── config.py
+│   └── security.py
+│
+├── routers/
+│   ├── auth.py
+│   ├── users.py
+│   ├── points.py
+│   ├── tasks.py
+│   └── rewards.py
+│
+└── models/
+    ├── user.py
+    ├── points.py
+    ├── tasks.py
+    └── rewards.py
