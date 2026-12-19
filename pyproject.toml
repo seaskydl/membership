@@ -1,12 +1,13 @@
 [project]
-name = "membership"
+name = "Multi-Level-Marketing"
 version = "0.1.0"
-description = "Add your description here"
+description = "Multi-Level Marketing system"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
     "aiohttp>=3.14.3",
     "apscheduler>=3.11.3",
+    "asyncpg>=0.32.0",
     "bcrypt>=5.0.0",
     "fastapi>=0.138.0",
     "hashids>=1.3.1",

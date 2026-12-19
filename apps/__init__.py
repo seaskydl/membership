@@ -100,16 +100,51 @@ def mount_apps(app):
     logger.error(f"Mount Apps Failed: {str(e)}")
     return False
 
-#TODO:
 def register_database(app):
-  register_tortoise(
-      app,
-      db_url="sqlite://data/mlm.db",
-      modules={"models": ["apps.models.user"]},
-      generate_schemas=True,
-      add_exception_handlers=True,
-  )
+  config = {
+    "connections": {
+      "default": {
+        "engine": "tortoise.backends.asyncpg",
+        "credentials": {
+          "host": settings.DB_HOST,
+          "port": int(settings.DB_PORT),
+          "user": settings.DB_USER,
+          "password": settings.DB_PASSWORD,
+          "database": settings.DB_NAME,
+        },
+      }
+    },
+    "apps": {
+      "models": {
+        "models": [
+          "apps.models.user",
+          "apps.models.member_level",
+          "apps.models.user_level",
+          "apps.models.level_rule_set",
+          "apps.models.member_level_rule",
+          "apps.models.level_history",
+          "apps.models.business_rank",
+          "apps.models.user_rank",
+          "apps.models.rank_rule_set",
+          "apps.models.business_rank_rule",
+          "apps.models.rank_history",
+          "apps.models.tasks",
+          "apps.models.user_task_log",
+          "apps.models.bonus"
+          ],
+        "default_connection": "default",
+      }
+    },
+    "use_tz": True,
+    "timezone": "UTC",
+  }
 
+  register_tortoise(
+    app,
+    config=config,
+    generate_schemas=True, #不适合承担正式的数据库版本迁移工作，后期应该引入迁移机制
+    add_exception_handlers=True, #开发环境可以使用，生产环境建议关闭，避免数据库异常信息泄露
+  )
 
 def create_app():
   #MLM 是 Multi-Level Marketing 的缩写，中文通常称为 多层级直销

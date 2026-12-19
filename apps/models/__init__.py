@@ -1,4 +1,5 @@
-from .user import User, MemberRole, MemberStatus, BonusLog
+from .user import User, MemberRole, MemberStatus
+from .bonus import BonusLog
 from .business_center import BusinessCenter, BCStatus
 from .wallet import Wallet
 from .wallet_log import WalletLog, WalletType, BonusType, WalletLogStatus, TranType

@@ -33,122 +33,189 @@ LEADER (3)      核心团队领导 / 大团队长         购买顶级大套餐�
     对碰奖/代数奖在计算时，需要判定当前用户的 level >= ADVANCED 或 level == LEADER 才能开启相应层级的分红算法。
 '''
 
-class MemberRole(IntEnum):
-    CONSUMER = 0   # 普通消费者
-    BASIC = 1      # 基础合伙人
-    ADVANCED = 2   # 高级合伙人
-    LEADER = 3     # 领袖合伙人
+from enum import IntEnum
 
-    @classmethod
-    def is_consumer(cls, user):
-        return user.user_role in (cls.CONSUMER,)
+from tortoise import fields, models
 
-    @classmethod
-    def is_partner(cls, user):
-        return user.user_role in (cls.BASIC, cls.ADVANCED, cls.LEADER)
+
+class AccountStatus(IntEnum):
+    """账户状态"""
+
+    ACTIVE = 0
+    FROZEN = 1
+    DISABLED = 2
+
 
 class MemberStatus(IntEnum):
-    #actived status 0-9
-    REGISTERED = 0  # 未激活/仅注册
-    CONVERTED = 1   # 已激活/首购用户， 正常活跃
-    LOYAL = 2   # 已完成复购的用户
+    """会员消费生命周期"""
 
-    #inactived status >=10
-    #FROZEN = 10     # 账户冻结
+    REGISTERED = 0
+    CONVERTED = 1
+    LOYAL = 2
 
-    @classmethod
-    def is_actived(cls, status):
-        #only about the a/c is a valid registed
-        return status in (cls.REGISTERED, cls.CONVERTED, cls.LOYAL)
 
-    @classmethod
-    def is_converted(cls, user):
-        return user.status in (cls.CONVERTED, cls.LOYAL)
+class MemberRole(IntEnum):
+    """会员身份类型"""
 
-    @classmethod
-    def is_loyal(cls, user):
-        return user.status in (cls.LOYAL)
+    CONSUMER = 0
+    PARTNER = 1
 
-    @classmethod
-    def is_frozen(cls, user):
-        MASK = 0x100
-        return (user.status & MASK) > 0
-
-    @classmethod
-    def frozen(cls, user):
-        user.status = user.status | 0x100
-
-    @classmethod
-    def defrozen(cls, user):
-        user.status = user.status & 0xff
 
 class User(models.Model):
-    """统一的用户/会员模型 (Unified User/Member Model)"""
+    """统一用户账户模型"""
+
     id = fields.BigIntField(pk=True)
 
-    # --- 1. 基础账号与认证信息 (Auth/User) ---
-    username = fields.CharField(max_length=50, unique=True)
-    nickname = fields.CharField(max_length=50, null=True)
-    avatar = fields.CharField(max_length=255, null=True)
-    mobile = fields.CharField(max_length=20, unique=True, null=True)
-    email = fields.CharField(max_length=40, unique=True, null=True)
-    password_hash = fields.CharField(max_length=128)
-    pay_password_hash = fields.CharField(max_length=128, null=True)
-    status = fields.IntEnumField(MemberStatus, default=MemberStatus.REGISTERED)
+    # =====================================
+    # 1. 账号基础信息
+    # =====================================
 
-    # --- 2. 会员身份与领袖等级 (Membership) ---
-    role = fields.IntEnumField(MemberRole, default=MemberRole.CONSUMER) # 当前合伙人身份
-    rank_level = fields.IntField(default=0)  # 0:无, 1:一星领袖 ... 7:七钻领袖
-    invite_code = fields.CharField(max_length=20, unique=True, null=True) # 自己的邀请码
-
-   # --- 3. 关系树网络拓扑 (MLM Topology) ---
-    # 直系推荐人 (Sponsor Tree)
-    sponsor = fields.ForeignKeyField("models.User", related_name="direct_referrals", null=True, on_delete=fields.SET_NULL)
-    sponsor_path = fields.TextField(default="") # 节点路径, 如 "1/5/12/"，用于快速判定代数, 极大地提升多代查询效率
-
-    # 📊 🌟【核心考核字段】：当月个人重消销售额 PV
-    # 每月1号凌晨清零，平时有新复购订单时实时在此字段累加
-    monthly_personal_sales = fields.DecimalField(
-        max_digits=10, decimal_places=2, default=0.00, description="本月个人累计重消业绩，用于判定领奖活性"
+    username = fields.CharField(
+        max_length=50,
+        unique=True,
     )
 
-    # --- 4. 统计与时间 ---
-    created_at = fields.DatetimeField(auto_now_add=True)
-    updated_at = fields.DatetimeField(auto_now=True)
+    nickname = fields.CharField(
+        max_length=50,
+        null=True,
+    )
+
+    avatar = fields.CharField(
+        max_length=255,
+        null=True,
+    )
+
+    mobile = fields.CharField(
+        max_length=20,
+        unique=True,
+        null=True,
+    )
+
+    email = fields.CharField(
+        max_length=254,
+        unique=True,
+        null=True,
+    )
+
+    password_hash = fields.CharField(
+        max_length=255,
+    )
+
+    pay_password_hash = fields.CharField(
+        max_length=255,
+        null=True,
+    )
+
+    # =====================================
+    # 2. 账户与会员状态
+    # =====================================
+
+    account_status = fields.IntEnumField(
+        AccountStatus,
+        default=AccountStatus.ACTIVE,
+    )
+
+    status = fields.IntEnumField(
+        MemberStatus,
+        default=MemberStatus.REGISTERED,
+    )
+
+    role = fields.IntEnumField(
+        MemberRole,
+        default=MemberRole.CONSUMER,
+    )
+
+    # =====================================
+    # 3. 推荐关系
+    # =====================================
+
+    sponsor = fields.ForeignKeyField(
+        "models.User",
+        related_name="direct_referrals",
+        null=True,
+        on_delete=fields.RESTRICT,
+    )
+
+    sponsor_path = fields.TextField(
+        default="",
+    )
+
+    invite_code = fields.CharField(
+        max_length=20,
+        unique=True,
+        null=True,
+    )
+
+    # =====================================
+    # 4. 时间信息
+    # =====================================
+
+    created_at = fields.DatetimeField(
+        auto_now_add=True,
+    )
+
+    updated_at = fields.DatetimeField(
+        auto_now=True,
+    )
+
+    # =====================================
+    # 5. 状态判断
+    # =====================================
 
     @property
-    def is_actived(self):
-        return MemberStatus.is_active(self)
+    def is_active(self) -> bool:
+        return self.account_status == AccountStatus.ACTIVE
 
     @property
-    def frozen(self):
-        MemberStatus.frozen(self)
+    def is_frozen(self) -> bool:
+        return self.account_status == AccountStatus.FROZEN
 
     @property
-    def defrozen(self):
-        MemberStatus.defrozen(self)
+    def is_partner(self) -> bool:
+        return self.role == MemberRole.PARTNER
+
+    @property
+    def is_converted(self) -> bool:
+        return self.status in (
+            MemberStatus.CONVERTED,
+            MemberStatus.LOYAL,
+        )
+
+    @property
+    def is_loyal(self) -> bool:
+        return self.status == MemberStatus.LOYAL
+
+    # =====================================
+    # 6. 账户管理方法
+    # =====================================
+
+    async def freeze(self):
+        self.account_status = AccountStatus.FROZEN
+
+        await self.save(
+            update_fields=[
+                "account_status",
+                "updated_at",
+            ]
+        )
+
+    async def unfreeze(self):
+        self.account_status = AccountStatus.ACTIVE
+
+        await self.save(
+            update_fields=[
+                "account_status",
+                "updated_at",
+            ]
+        )
 
     class Meta:
         table = "users"
+        indexes = [
+            ("role", "account_status"),
+        ]
 
 #INDEX idx_referrer (sponsor_id)
-
-class BonusLog(models.Model):
-    """流水与奖金记录表"""
-
-    id = fields.BigIntField(pk=True)
-    member = fields.ForeignKeyField("models.User", related_name="bonuses")
-    bonus_type = fields.CharField(
-        max_length=20
-    )  # referral(推荐), matrix(矩阵), matching(对碰/管理)
-    amount = fields.DecimalField(max_digits=10, decimal_places=2)
-    source_member = fields.ForeignKeyField(
-        "models.User", null=True
-    )  # 贡献业绩的下线ID
-    created_at = fields.DatetimeField(auto_now_add=True)
-
-    class Meta:
-        table = "bonus_logs"
 
 '''
 1. 普通用户注册（Consumer Signup）
